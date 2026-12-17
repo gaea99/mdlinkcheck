@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mdlinkcheck"
+version = "0.1.0"
+description = "Find relative links in Markdown files that point at nothing"
+readme = "README.md"
+requires-python = ">=3.6"
+license = { text = "MIT" }
+authors = [{ name = "gaea99" }]
+keywords = ["markdown", "links", "docs", "cli"]
+
+[project.scripts]
+mdlinkcheck = "mdlinkcheck.cli:main"
+
+[tool.setuptools]
+packages = ["mdlinkcheck"]
