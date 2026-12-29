@@ -64,6 +64,36 @@ class ParseTests(unittest.TestCase):
         text = "line one\n\n[x](a.md)\n"
         self.assertEqual(parsemod.iter_links(text)[0]["line"], 3)
 
+    def test_link_inside_comment_is_ignored(self):
+        self.assertEqual(self.targets("text <!-- [x](missing.md) --> [y](real.md)\n"),
+                         [("link", "real.md")])
+
+    def test_comment_over_several_lines(self):
+        text = "<!--\n[x](missing.md)\n-->\n[y](real.md)\n"
+        self.assertEqual(self.targets(text), [("link", "real.md")])
+        self.assertEqual(parsemod.iter_links(text)[0]["line"], 4)
+
+    def test_comment_can_start_and_end_mid_line(self):
+        text = "[y](real.md) <!--\n[x](missing.md)\n--> [z](also.md)\n"
+        self.assertEqual(self.targets(text), [("link", "real.md"), ("link", "also.md")])
+
+    def test_comment_marker_in_code_span_does_not_open_a_comment(self):
+        self.assertEqual(self.targets("`<!--` opens one, see [y](real.md)\n"),
+                         [("link", "real.md")])
+
+    def test_comment_inside_fence_does_not_hide_what_follows(self):
+        self.assertEqual(self.targets("```\n<!--\n```\n[y](real.md)\n"), [("link", "real.md")])
+
+    def test_fence_inside_comment_does_not_open_a_fence(self):
+        self.assertEqual(self.targets("<!--\n```\n-->\n[y](real.md)\n"), [("link", "real.md")])
+
+    def test_unclosed_comment_hides_the_rest(self):
+        self.assertEqual(self.targets("a\n<!--\n[x](missing.md)\n"), [])
+
+    def test_reference_definition_inside_comment_is_ignored(self):
+        text = "<!--\n[id]: missing.md\n-->\n[id]: real.md\n"
+        self.assertEqual(self.targets(text), [("ref", "real.md")])
+
 
 class SlugTests(unittest.TestCase):
     def test_basic_slug(self):
@@ -90,6 +120,12 @@ class SlugTests(unittest.TestCase):
 
     def test_html_anchor_counts(self):
         self.assertEqual(slugs('text\n<a id="custom-anchor"></a>\n'), ["custom-anchor"])
+
+    def test_heading_inside_comment_is_not_an_anchor(self):
+        self.assertEqual(slugs("<!--\n# Hidden\n-->\n# Real\n"), ["real"])
+
+    def test_html_anchor_inside_comment_is_not_an_anchor(self):
+        self.assertEqual(slugs('<!-- <a id="x"></a> -->\n<a id="y"></a>\n'), ["y"])
 
 
 class TreeCase(unittest.TestCase):
@@ -197,6 +233,17 @@ class CheckTests(TreeCase):
         self.write("skipped/b.md", "# B\n")
         self.write("skipped/c.md", "[x](missing.md)\n")
         self.assertEqual(self.run_check(excludes=["skipped"])[2], [])
+
+    def test_commented_out_link_is_not_reported(self):
+        self.write("a.md", "<!-- [x](nope.md) -->\n[y](b.md)\n")
+        self.write("b.md", "# B\n")
+        files, links, problems = self.run_check()
+        self.assertEqual((links, problems), (1, []))
+
+    def test_anchor_only_inside_a_comment_does_not_resolve(self):
+        self.write("a.md", "[x](b.md#hidden)\n")
+        self.write("b.md", "<!--\n# Hidden\n-->\n# Real\n")
+        self.assertEqual(self.run_check()[2][0]["reason"], "anchor")
 
 
 class CliTests(TreeCase):
