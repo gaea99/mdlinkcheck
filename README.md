@@ -42,8 +42,10 @@ config, no network, and no interest in which generator is reading them.
   That is the one that keeps biting: Windows and macOS say fine, the server 404s.
 
 Ignored on purpose: anything with a scheme (`http:`, `https:`, `mailto:`, ...),
-protocol-relative links (`//host/...`) and everything inside a fenced code
-block or an inline code span. `--no-images` skips `![](...)` targets.
+protocol-relative links (`//host/...`), everything inside a fenced code block or
+an inline code span, and everything inside an HTML comment (`<!-- ... -->`, on
+one line or across several). A heading inside a comment does not make an
+anchor either. `--no-images` skips `![](...)` targets.
 
 ## Options
 
@@ -63,7 +65,8 @@ block or an inline code span. `--no-images` skips `![](...)` targets.
   ignored (`foo.py#L10` is fine).
 - Links that wrap over more than one line are not found.
 - Indented code blocks (four spaces) are not handled; only fenced ones are.
-- HTML comments are still scanned, so a link inside `<!-- ... -->` is checked.
+- Inline code spans are read one line at a time, so a code span that wraps
+  onto the next line does not protect a `<!--` in between.
 - It never rewrites anything. It only prints.
 
 ## Tests
