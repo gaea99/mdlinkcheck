@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mdlinkcheck"
-version = "0.1.0"
+version = "0.2.0"
 description = "Find relative links in Markdown files that point at nothing"
 readme = "README.md"
 requires-python = ">=3.6"
