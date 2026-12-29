@@ -18,19 +18,49 @@ _REFDEF = re.compile(
 )
 
 
+def _cut_comments(line):
+    """Blank out HTML comments on one line.
+
+    Returns (line, opened): opened is True when a comment starts here and does
+    not end on the same line.  Comment text becomes spaces so the rest of the
+    line keeps its offsets, and a "<!--" inside an inline code span does not
+    open anything.
+    """
+    probe = _blank_inline_code(line)
+    while True:
+        start = probe.find("<!--")
+        if start < 0:
+            return line, False
+        end = probe.find("-->", start + 4)
+        if end < 0:
+            return line[:start], True
+        stop = end + 3
+        line = line[:start] + " " * (stop - start) + line[stop:]
+        probe = probe[:start] + " " * (stop - start) + probe[stop:]
+
+
 def text_lines(text):
-    """Yield (line number, line) for the lines that are outside code fences."""
+    """Yield (line number, line) for the lines outside fences and comments."""
     fence = None
+    comment = False
     for lineno, raw in enumerate(text.splitlines(), 1):
-        m = _FENCE.match(raw)
-        if fence is not None:
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not m.group(2).strip():
-                fence = None
-            continue
-        if m:
-            fence = (m.group(1)[0], len(m.group(1)))
-            continue
-        yield lineno, raw
+        if comment:
+            end = raw.find("-->")
+            if end < 0:
+                continue
+            comment = False
+            raw = " " * (end + 3) + raw[end + 3:]
+        else:
+            m = _FENCE.match(raw)
+            if fence is not None:
+                if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= fence[1] and not m.group(2).strip():
+                    fence = None
+                continue
+            if m:
+                fence = (m.group(1)[0], len(m.group(1)))
+                continue
+        line, comment = _cut_comments(raw)
+        yield lineno, line
 
 
 def _blank_inline_code(line):
